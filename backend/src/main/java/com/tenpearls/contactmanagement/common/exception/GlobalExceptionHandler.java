@@ -7,11 +7,12 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
-import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -51,13 +52,6 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, "Malformed or missing request body", request, Map.of());
     }
 
-    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
-    public ResponseEntity<ErrorResponse> handleMethodNotSupported(
-            HttpRequestMethodNotSupportedException ex, HttpServletRequest request) {
-        log.warn("Method {} not supported for {}", ex.getMethod(), request.getRequestURI());
-        return build(HttpStatus.METHOD_NOT_ALLOWED, "HTTP method not supported for this URL", request, Map.of());
-    }
-
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<ErrorResponse> handleNoResource(
             NoResourceFoundException ex, HttpServletRequest request) {
@@ -67,20 +61,48 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleUnexpected(Exception ex, HttpServletRequest request) {
+        // Spring MVC reports its own client mistakes (405, 415, 406, missing parameter ...) as
+        // exceptions that implement Spring's ErrorResponse interface. They already carry the right
+        // status code and headers, so we keep them instead of turning them into a 500.
+        // (Fully qualified name, because our own response class is also called ErrorResponse.)
+        if (ex instanceof org.springframework.web.ErrorResponse frameworkError
+                && frameworkError.getStatusCode().is4xxClientError()) {
+            return handleFrameworkClientError(frameworkError, request);
+        }
         // Full stack trace goes to the log only; the client gets a generic message.
         log.error("Unexpected error on {} {}", request.getMethod(), request.getRequestURI(), ex);
         return build(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred", request, Map.of());
     }
 
+    private ResponseEntity<ErrorResponse> handleFrameworkClientError(
+            org.springframework.web.ErrorResponse frameworkError, HttpServletRequest request) {
+        HttpStatusCode status = frameworkError.getStatusCode();
+        String detail = frameworkError.getBody().getDetail();
+        String message = detail != null ? detail : "The request could not be processed";
+        log.warn("Client error {} on {} {}", status.value(), request.getMethod(), request.getRequestURI());
+        return build(status, message, request, Map.of(), frameworkError.getHeaders());
+    }
+
     private ResponseEntity<ErrorResponse> build(
-            HttpStatus status, String message, HttpServletRequest request, Map<String, String> validationErrors) {
+            HttpStatusCode status, String message, HttpServletRequest request, Map<String, String> validationErrors) {
+        return build(status, message, request, validationErrors, HttpHeaders.EMPTY);
+    }
+
+    private ResponseEntity<ErrorResponse> build(
+            HttpStatusCode status,
+            String message,
+            HttpServletRequest request,
+            Map<String, String> validationErrors,
+            HttpHeaders headers) {
+        HttpStatus resolved = HttpStatus.resolve(status.value());
+        String reason = resolved != null ? resolved.getReasonPhrase() : "Error";
         ErrorResponse body = new ErrorResponse(
                 Instant.now(),
                 status.value(),
-                status.getReasonPhrase(),
+                reason,
                 message,
                 request.getRequestURI(),
                 validationErrors);
-        return ResponseEntity.status(status).body(body);
+        return ResponseEntity.status(status).headers(headers).body(body);
     }
 }

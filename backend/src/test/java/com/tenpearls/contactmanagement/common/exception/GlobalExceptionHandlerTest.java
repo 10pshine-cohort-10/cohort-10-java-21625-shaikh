@@ -60,10 +60,25 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    void wrongHttpMethodReturns405() throws Exception {
-        mockMvc.perform(get("/fake/validate"))
+    void wrongHttpMethodReturns405AndKeepsAllowHeader() throws Exception {
+        String allow = mockMvc.perform(get("/fake/validate"))
                 .andExpect(status().isMethodNotAllowed())
-                .andExpect(jsonPath("$.status").value(405));
+                .andExpect(jsonPath("$.status").value(405))
+                .andReturn()
+                .getResponse()
+                .getHeader("Allow");
+
+        assertThat(allow).contains("POST");
+    }
+
+    @Test
+    void unsupportedMediaTypeReturns415() throws Exception {
+        mockMvc.perform(post("/fake/validate")
+                        .contentType(MediaType.TEXT_PLAIN)
+                        .content("abc"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.status").value(415))
+                .andExpect(jsonPath("$.error").value("Unsupported Media Type"));
     }
 
     @Test
