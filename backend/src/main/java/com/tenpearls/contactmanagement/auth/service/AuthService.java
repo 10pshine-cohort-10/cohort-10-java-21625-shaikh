@@ -5,6 +5,7 @@ import com.tenpearls.contactmanagement.auth.dto.LoginRequest;
 import com.tenpearls.contactmanagement.auth.dto.RegisterRequest;
 import com.tenpearls.contactmanagement.common.exception.ConflictException;
 import com.tenpearls.contactmanagement.common.exception.InvalidCredentialsException;
+import com.tenpearls.contactmanagement.common.util.PasswordLimits;
 import com.tenpearls.contactmanagement.security.JwtService;
 import com.tenpearls.contactmanagement.user.entity.User;
 import com.tenpearls.contactmanagement.user.repository.UserRepository;
@@ -71,6 +72,12 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public AuthResponse login(LoginRequest request) {
+        // Nobody can have registered with such a password and BCrypt cannot handle it,
+        // so it can never match. Answer like any other failed login instead of crashing.
+        if (PasswordLimits.exceedsBcryptLimit(request.password())) {
+            throw new InvalidCredentialsException();
+        }
+
         String identifier = request.identifier().trim();
         Optional<User> found = identifier.contains("@")
                 ? userRepository.findByEmail(identifier.toLowerCase(Locale.ROOT))

@@ -1,5 +1,6 @@
 package com.tenpearls.contactmanagement.auth.dto;
 
+import com.tenpearls.contactmanagement.common.util.PasswordLimits;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -27,6 +28,12 @@ public record RegisterRequest(
     @AssertTrue(message = "either email or phone is required")
     public boolean isEmailOrPhoneProvided() {
         return hasText(email) || hasText(phone);
+    }
+
+    /** Validation rule: BCrypt handles at most 72 bytes, and some characters use more than one byte. */
+    @AssertTrue(message = "password must be at most 72 bytes long (some characters count as more than one byte)")
+    public boolean isPasswordWithinBcryptLimit() {
+        return !PasswordLimits.exceedsBcryptLimit(password);
     }
 
     private static boolean hasText(String value) {

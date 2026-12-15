@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.tenpearls.contactmanagement.auth.dto.AuthResponse;
@@ -162,6 +163,18 @@ class AuthServiceTest {
 
         // A hash check still happens, so the response time does not reveal that the account is missing.
         verify(passwordEncoder).matches(eq("password123"), any());
+        verify(jwtService, never()).generateToken(any(User.class));
+    }
+
+    @Test
+    void loginWithPasswordOverTheBcryptLimitIsRejectedWithoutLookingUpTheUser() {
+        // 40 characters, but 80 bytes in UTF-8, which is more than BCrypt can handle.
+        String tooLong = "\u00e9".repeat(40);
+
+        assertThatThrownBy(() -> authService.login(new LoginRequest("ali@example.com", tooLong)))
+                .isInstanceOf(InvalidCredentialsException.class);
+
+        verifyNoInteractions(userRepository);
         verify(jwtService, never()).generateToken(any(User.class));
     }
 

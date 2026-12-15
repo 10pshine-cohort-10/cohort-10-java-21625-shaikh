@@ -70,6 +70,34 @@ class RegisterRequestValidationTest {
     }
 
     @Test
+    void passwordOfExactly72BytesIsValid() {
+        assertThat(invalidFields(new RegisterRequest("ali@example.com", null, "a".repeat(72)))).isEmpty();
+    }
+
+    @Test
+    void multibytePasswordWithin72BytesIsValid() {
+        // 36 characters of "é" take 2 bytes each in UTF-8, which is exactly 72 bytes.
+        String password = "\u00e9".repeat(36);
+
+        assertThat(invalidFields(new RegisterRequest("ali@example.com", null, password))).isEmpty();
+    }
+
+    @Test
+    void multibytePasswordOver72BytesIsRejectedEvenThoughItHasFewCharacters() {
+        // 40 characters, but 80 bytes in UTF-8, so it must be rejected before BCrypt sees it.
+        String password = "\u00e9".repeat(40);
+
+        assertThat(invalidFields(new RegisterRequest("ali@example.com", null, password)))
+                .containsExactly("passwordWithinBcryptLimit");
+    }
+
+    @Test
+    void asciiPasswordLongerThan72IsRejected() {
+        assertThat(invalidFields(new RegisterRequest("ali@example.com", null, "a".repeat(73))))
+                .contains("password");
+    }
+
+    @Test
     void toStringNeverShowsThePassword() {
         RegisterRequest register = new RegisterRequest("ali@example.com", null, "secret-pass-123");
         LoginRequest login = new LoginRequest("ali@example.com", "secret-pass-123");
