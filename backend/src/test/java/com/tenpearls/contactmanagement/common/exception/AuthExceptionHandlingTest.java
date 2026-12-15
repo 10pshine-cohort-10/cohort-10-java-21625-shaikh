@@ -6,6 +6,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -38,6 +40,22 @@ class AuthExceptionHandlingTest {
                 .andExpect(jsonPath("$.message").value("Invalid email/phone or password"));
     }
 
+    @Test
+    void springSecurityAuthenticationFailureBecomes401WithoutLeakingDetails() throws Exception {
+        mockMvc.perform(get("/test/unauthenticated"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.message").value("Authentication is required to access this resource"));
+    }
+
+    @Test
+    void accessDeniedBecomes403WithoutLeakingDetails() throws Exception {
+        mockMvc.perform(get("/test/forbidden"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.message").value("You do not have permission to access this resource"));
+    }
+
     /** A tiny controller that exists only to throw the exceptions we want to test. */
     @RestController
     static class FakeController {
@@ -51,5 +69,16 @@ class AuthExceptionHandlingTest {
         String loginFailure() {
             throw new InvalidCredentialsException();
         }
+
+        @GetMapping("/test/unauthenticated")
+        String unauthenticated() {
+            throw new BadCredentialsException("secret internal detail");
+        }
+
+        @GetMapping("/test/forbidden")
+        String forbidden() {
+            throw new AccessDeniedException("secret internal detail");
+        }
     }
 }
+
