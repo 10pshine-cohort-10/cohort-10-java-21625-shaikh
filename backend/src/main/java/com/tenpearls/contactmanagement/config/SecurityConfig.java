@@ -3,11 +3,13 @@ package com.tenpearls.contactmanagement.config;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
@@ -22,14 +24,26 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 @EnableWebSecurity
 public class SecurityConfig {
 
+    /** Sent with a 401 when the request had no token at all. */
+    private static final String BEARER_CHALLENGE = "Bearer";
+
+    /** Sent with a 401 when a token was sent but refused. Deliberately generic: no reason is given. */
+    private static final String BEARER_INVALID_TOKEN_CHALLENGE = "Bearer error=\"invalid_token\"";
+
     @Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver) throws Exception {
 
-        // Both hand the exception over to the @RestControllerAdvice, which writes the JSON.
-        AuthenticationEntryPoint entryPoint =
-                (request, response, ex) -> exceptionResolver.resolveException(request, response, null, ex);
+        // A 401 carries the standard "WWW-Authenticate" header (RFC 6750), and then the
+        // @RestControllerAdvice writes the JSON body.
+        AuthenticationEntryPoint entryPoint = (request, response, ex) -> {
+            String challenge = (ex instanceof OAuth2AuthenticationException)
+                    ? BEARER_INVALID_TOKEN_CHALLENGE
+                    : BEARER_CHALLENGE;
+            response.setHeader(HttpHeaders.WWW_AUTHENTICATE, challenge);
+            exceptionResolver.resolveException(request, response, null, ex);
+        };
         AccessDeniedHandler accessDeniedHandler =
                 (request, response, ex) -> exceptionResolver.resolveException(request, response, null, ex);
 

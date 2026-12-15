@@ -4,16 +4,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +32,9 @@ class SecurityIntegrationTest {
 
     @Autowired
     private WebApplicationContext context;
+
+    @Autowired
+    private JwtDecoder jwtDecoder;
 
     private MockMvc mockMvc;
 
@@ -52,18 +58,21 @@ class SecurityIntegrationTest {
     }
 
     @Test
-    void protectedUrlWithoutATokenReturns401Json() throws Exception {
+    void protectedUrlWithoutATokenReturns401JsonWithABearerChallenge() throws Exception {
         mockMvc.perform(get("/api/contacts"))
                 .andExpect(status().isUnauthorized())
+                .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, "Bearer"))
                 .andExpect(jsonPath("$.status").value(401))
                 .andExpect(jsonPath("$.message").value("Authentication is required to access this resource"));
     }
 
     @Test
-    void protectedUrlWithAGarbageTokenReturns401Json() throws Exception {
+    void protectedUrlWithAGarbageTokenReturns401JsonWithAnInvalidTokenChallenge() throws Exception {
         mockMvc.perform(get("/api/contacts").header(HttpHeaders.AUTHORIZATION, "Bearer not-a-real-token"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.status").value(401));
+                .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, "Bearer error=\"invalid_token\""))
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.message").value("Authentication is required to access this resource"));
     }
 
     @Test
@@ -116,7 +125,7 @@ class SecurityIntegrationTest {
     }
 
     @Test
-    void responsesNeverContainThePasswordOrAHash() throws Exception {
+    void registerResponseAndTokenExposeNoSensitiveFields() throws Exception {
         String body = mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -125,7 +134,15 @@ class SecurityIntegrationTest {
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
 
-        assertThat(body).doesNotContain("password123").doesNotContainIgnoringCase("hash");
+        // The response has exactly the fields we intend, and nothing about the password or the user's details.
+        Map<String, Object> json = JsonPath.read(body, "$");
+        assertThat(json).containsOnlyKeys("token", "tokenType", "expiresInSeconds");
+
+        // The token itself only says who the user is (sub) and when it is valid.
+        String token = JsonPath.read(body, "$.token");
+        Map<String, Object> claims = jwtDecoder.decode(token).getClaims();
+        assertThat(claims).containsKey("sub");
+        assertThat(claims).doesNotContainKeys("password", "passwordHash", "password_hash", "email", "phone");
     }
 
     private String registerAndGetToken(String email) throws Exception {
