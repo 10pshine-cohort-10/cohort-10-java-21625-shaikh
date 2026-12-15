@@ -63,4 +63,9 @@ public class User {
     public Instant getCreatedAt() {
         return createdAt;
     }
+
+    /** Replaces the stored password hash. Always pass a BCrypt hash, never a plain password. */
+    public void changePasswordHash(String newPasswordHash) {
+        this.passwordHash = newPasswordHash;
+    }
 }
