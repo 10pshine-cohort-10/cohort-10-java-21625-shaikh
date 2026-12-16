@@ -36,7 +36,7 @@ class UserServiceChangePasswordTest {
     @Test
     void changesThePasswordWhenTheCurrentOneIsCorrect() {
         User user = existingUser();
-        when(userRepository.findById(7L)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("old-password-1", "old-hash")).thenReturn(true);
         when(passwordEncoder.encode("new-password-2")).thenReturn("new-hash");
 
@@ -49,7 +49,7 @@ class UserServiceChangePasswordTest {
     @Test
     void refusesAWrongCurrentPasswordAndKeepsTheOldHash() {
         User user = existingUser();
-        when(userRepository.findById(7L)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("wrong-password", "old-hash")).thenReturn(false);
 
         assertThatThrownBy(() -> userService.changePassword(
@@ -67,7 +67,7 @@ class UserServiceChangePasswordTest {
     @Test
     void refusesACurrentPasswordOverTheBcryptLimitWithoutHashing() {
         User user = existingUser();
-        when(userRepository.findById(7L)).thenReturn(Optional.of(user));
+        when(userRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(user));
         // 40 characters, but 80 bytes in UTF-8, which BCrypt cannot handle.
         String tooLong = "\u00e9".repeat(40);
 
@@ -81,7 +81,7 @@ class UserServiceChangePasswordTest {
 
     @Test
     void aMissingUserIsReportedAsNotFound() {
-        when(userRepository.findById(99L)).thenReturn(Optional.empty());
+        when(userRepository.findByIdForUpdate(99L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> userService.changePassword(
                 99L, new ChangePasswordRequest("old-password-1", "new-password-2")))

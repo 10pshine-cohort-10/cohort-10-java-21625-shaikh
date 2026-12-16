@@ -69,4 +69,19 @@ class UserRepositoryTest {
 
         assertThat(userRepository.count()).isEqualTo(2);
     }
+
+    @Test
+    void findByIdForUpdateReturnsTheLockedUser() {
+        User saved = userRepository.saveAndFlush(new User("lock@example.com", null, "hash"));
+
+        Optional<User> found = userRepository.findByIdForUpdate(saved.getId());
+
+        assertThat(found).isPresent();
+        assertThat(found.get().getEmail()).isEqualTo("lock@example.com");
+    }
+
+    @Test
+    void findByIdForUpdateReturnsNothingForAMissingUser() {
+        assertThat(userRepository.findByIdForUpdate(999_999L)).isEmpty();
+    }
 }

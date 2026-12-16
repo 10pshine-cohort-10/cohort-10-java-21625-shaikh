@@ -38,7 +38,10 @@ public class UserService {
 
     @Transactional
     public void changePassword(Long userId, ChangePasswordRequest request) {
-        User user = userRepository.findById(userId)
+        // The row stays locked until this method finishes. A second request for the same
+        // account waits here, then reads the new hash and fails the current-password check,
+        // so it can never overwrite a password it did not verify.
+        User user = userRepository.findByIdForUpdate(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
         if (PasswordLimits.exceedsBcryptLimit(request.currentPassword())
