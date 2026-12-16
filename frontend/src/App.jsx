@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router'
+import AppLayout from './components/AppLayout.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import RegisterPage from './pages/RegisterPage.jsx'
 import ContactsPage from './pages/ContactsPage.jsx'
@@ -15,8 +16,10 @@ export default function App() {
       </Route>
 
       <Route element={<ProtectedRoute />}>
-        <Route path="/contacts" element={<ContactsPage />} />
-        <Route path="/profile" element={<ProfilePage />} />
+        <Route element={<AppLayout />}>
+          <Route path="/contacts" element={<ContactsPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
+        </Route>
       </Route>
 
       <Route path="/" element={<Navigate to="/contacts" replace />} />
