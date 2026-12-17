@@ -33,7 +33,7 @@ describe('token storage', () => {
     expect(getStoredToken()).toBeNull()
   })
 
-  it('does not crash when the browser blocks storage', () => {
+  it('keeps the token in memory when the browser blocks storage', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('blocked')
     })
@@ -43,6 +43,10 @@ describe('token storage', () => {
 
     expect(getStoredToken()).toBeNull()
     expect(() => storeToken('abc')).not.toThrow()
+    expect(getStoredToken()).toBe('abc')
+
+    clearToken()
+    expect(getStoredToken()).toBeNull()
   })
 })
 
@@ -63,6 +67,26 @@ describe('API client', () => {
     await client.get('/users/me')
 
     expect(adapter.mock.calls[0][0].headers.get('Authorization')).toBe('Bearer my-token')
+  })
+
+  it('still sends the token when the browser blocks storage', async () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked')
+    })
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked')
+    })
+    const adapter = pretendServer(200)
+    storeToken('my-token')
+
+    await client.get('/users/me')
+
+    expect(adapter.mock.calls[0][0].headers.get('Authorization')).toBe('Bearer my-token')
+  })
+
+  it('gives up on a request after a limited time instead of waiting forever', () => {
+    expect(client.defaults.timeout).toBeGreaterThan(0)
+    expect(client.defaults.timeout).toBeLessThanOrEqual(60000)
   })
 
   it('sends no Authorization header when nobody is logged in', async () => {

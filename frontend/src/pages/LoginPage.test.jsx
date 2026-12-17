@@ -79,6 +79,17 @@ describe('login screen', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Cannot reach the server')
   })
 
+  it('shows an error and lets the user try again when the request times out', async () => {
+    // A timeout has no response at all, just an error code.
+    authApi.login.mockRejectedValue({ code: 'ECONNABORTED', message: 'timeout of 15000ms exceeded' })
+    const { user } = renderApp('/login')
+
+    await fillAndSubmit(user, 'demo@example.com', 'TestPass123')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Cannot reach the server')
+    expect(screen.getByRole('button', { name: 'Log in' })).toBeEnabled()
+  })
+
   it('disables the button while the request is running, so it cannot be sent twice', async () => {
     let finish
     authApi.login.mockReturnValue(

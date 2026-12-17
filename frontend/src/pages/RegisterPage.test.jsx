@@ -87,9 +87,8 @@ describe('registration screen', () => {
     expect(authApi.register).not.toHaveBeenCalled()
   })
 
-  it('registers with an email, logs in, and never sends the confirmation box', async () => {
+  it('registers with an email, logs in with the returned token, and never sends the confirmation box', async () => {
     authApi.register.mockResolvedValue(SESSION)
-    authApi.login.mockResolvedValue(SESSION)
     const { user } = renderApp('/register')
 
     await type(user, EMAIL, 'new@example.com')
@@ -103,15 +102,13 @@ describe('registration screen', () => {
       phone: '',
       password: 'TestPass123',
     })
-    expect(authApi.login).toHaveBeenCalledWith({
-      identifier: 'new@example.com',
-      password: 'TestPass123',
-    })
+    // Registration already returns a token, so no second login request is made.
+    expect(authApi.login).not.toHaveBeenCalled()
+    expect(sessionStorage.getItem('cms.token')).toBe('jwt-token')
   })
 
-  it('registers with a phone number only and logs in with that number', async () => {
+  it('registers with a phone number only', async () => {
     authApi.register.mockResolvedValue(SESSION)
-    authApi.login.mockResolvedValue(SESSION)
     const { user } = renderApp('/register')
 
     await type(user, PHONE, '+923001234567')
@@ -120,10 +117,12 @@ describe('registration screen', () => {
     await submit(user)
 
     expect(await screen.findByRole('heading', { name: 'Contacts' })).toBeInTheDocument()
-    expect(authApi.login).toHaveBeenCalledWith({
-      identifier: '+923001234567',
+    expect(authApi.register).toHaveBeenCalledWith({
+      email: '',
+      phone: '+923001234567',
       password: 'TestPass123',
     })
+    expect(authApi.login).not.toHaveBeenCalled()
   })
 
   it('shows the backend message when the email is already registered', async () => {
@@ -159,6 +158,20 @@ describe('registration screen', () => {
 
     expect(await screen.findByText('must be a well-formed email address')).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent('Provide an email or a phone number')
+  })
+
+  it('shows an error and lets the user try again when the request times out', async () => {
+    // A timeout has no response at all, just an error code.
+    authApi.register.mockRejectedValue({ code: 'ECONNABORTED', message: 'timeout of 15000ms exceeded' })
+    const { user } = renderApp('/register')
+
+    await type(user, EMAIL, 'new@example.com')
+    await type(user, PASSWORD, 'TestPass123')
+    await type(user, CONFIRM, 'TestPass123')
+    await submit(user)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Cannot reach the server')
+    expect(screen.getByRole('button', { name: 'Create account' })).toBeEnabled()
   })
 
   it('links back to the login page', async () => {

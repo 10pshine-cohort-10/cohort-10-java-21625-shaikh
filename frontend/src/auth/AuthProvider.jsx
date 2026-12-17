@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AuthContext } from './AuthContext.js'
 import * as authApi from '../api/authApi.js'
 import {
@@ -12,24 +12,43 @@ export function AuthProvider({ children }) {
   // Start from the token saved in this tab, so a page refresh keeps you logged in.
   const [token, setToken] = useState(() => getStoredToken())
 
+  // Every login, registration and logout moves this number forward. A login or registration
+  // that finishes late checks it first, so an old attempt can never replace a newer session.
+  const attemptRef = useRef(0)
+
   const signOut = useCallback(() => {
+    attemptRef.current += 1
     clearToken()
     setToken(null)
   }, [])
 
-  const signIn = useCallback(async (credentials) => {
-    const { token: newToken } = await authApi.login(credentials)
+  const commitSession = useCallback((attempt, newToken) => {
+    if (attempt !== attemptRef.current) {
+      return // an older attempt: ignore its result
+    }
     storeToken(newToken)
     setToken(newToken)
   }, [])
 
-  // Registering creates the account, then logs in with the same details.
+  const signIn = useCallback(
+    async (credentials) => {
+      attemptRef.current += 1
+      const attempt = attemptRef.current
+      const { token: newToken } = await authApi.login(credentials)
+      commitSession(attempt, newToken)
+    },
+    [commitSession],
+  )
+
+  // Registering already returns a token, so there is no second login request.
   const signUp = useCallback(
     async ({ email, phone, password }) => {
-      await authApi.register({ email, phone, password })
-      await signIn({ identifier: email?.trim() || phone?.trim(), password })
+      attemptRef.current += 1
+      const attempt = attemptRef.current
+      const { token: newToken } = await authApi.register({ email, phone, password })
+      commitSession(attempt, newToken)
     },
-    [signIn],
+    [commitSession],
   )
 
   // If any protected call gets a 401 (expired or invalid token), log out automatically.
