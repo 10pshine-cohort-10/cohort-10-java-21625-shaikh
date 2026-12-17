@@ -76,6 +76,13 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, "Validation failed", request, fieldErrors);
     }
 
+    @ExceptionHandler(FieldValidationException.class)
+    public ResponseEntity<ErrorResponse> handleFieldValidation(
+            FieldValidationException ex, HttpServletRequest request) {
+        log.warn("Validation failed for {}: field {}", request.getRequestURI(), ex.getField());
+        return build(HttpStatus.BAD_REQUEST, "Validation failed", request, Map.of(ex.getField(), ex.getMessage()));
+    }
+
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ErrorResponse> handleUnreadableBody(
             HttpMessageNotReadableException ex, HttpServletRequest request) {
