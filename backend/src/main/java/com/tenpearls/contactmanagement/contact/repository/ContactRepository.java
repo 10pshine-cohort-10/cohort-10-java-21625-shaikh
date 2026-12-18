@@ -21,6 +21,9 @@ public interface ContactRepository extends JpaRepository<Contact, Long> {
     /** One page of all contacts of the given user. */
     Page<Contact> findByOwnerId(Long ownerId, Pageable pageable);
 
+    /** How many contacts the given user has. */
+    long countByOwnerId(Long ownerId);
+
     /**
      * One page of the user's contacts whose first name, last name or "first last" full name
      * matches the pattern. The pattern must already be lower case, and its wildcards and

@@ -1,5 +1,6 @@
 package com.tenpearls.contactmanagement.contact.service;
 
+import com.tenpearls.contactmanagement.common.exception.ConflictException;
 import com.tenpearls.contactmanagement.common.exception.ResourceNotFoundException;
 import com.tenpearls.contactmanagement.common.response.PageResponse;
 import com.tenpearls.contactmanagement.contact.dto.ContactResponse;
@@ -31,6 +32,13 @@ public class ContactService {
     static final int MAX_PAGE_SIZE = 50;
 
     /**
+     * The most contacts one user may have, so a single account cannot fill the database.
+     * This is a soft limit: two requests arriving at the very same moment could both pass the
+     * check and overshoot by a few contacts, which is fine for protecting storage.
+     */
+    static final int MAX_CONTACTS_PER_USER = 1000;
+
+    /**
      * The longest search text that can match anything: a 100-character first name, a space and
      * a 100-character last name. A longer search can never match, so it is answered with an
      * empty page instead of being cut short (cutting it would change what it finds).
@@ -53,6 +61,12 @@ public class ContactService {
     public ContactResponse create(Long userId, CreateContactRequest request) {
         User owner = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+
+        if (contactRepository.countByOwnerId(userId) >= MAX_CONTACTS_PER_USER) {
+            log.warn("Contact limit reached: userId={}", userId);
+            throw new ConflictException(
+                    "Contact limit reached: you can have at most " + MAX_CONTACTS_PER_USER + " contacts");
+        }
 
         Contact contact = new Contact(
                 owner,
