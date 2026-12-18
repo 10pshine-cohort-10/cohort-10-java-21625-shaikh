@@ -91,6 +91,17 @@ public class ContactService {
     }
 
     /**
+     * Returns one contact of the given user. A contact that belongs to somebody else looks
+     * exactly like a contact that does not exist (404), so nobody can discover which ids are used.
+     */
+    @Transactional(readOnly = true)
+    public ContactResponse get(Long userId, Long contactId) {
+        Contact contact = contactRepository.findByIdAndOwnerId(contactId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Contact not found"));
+        return ContactResponse.from(contact);
+    }
+
+    /**
      * Turns what the user typed into a "contains" pattern: lower case, with the characters that
      * mean something to LIKE (% _ and the backslash itself) escaped so they match literally.
      */
