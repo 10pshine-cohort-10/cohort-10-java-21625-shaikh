@@ -30,8 +30,12 @@ public class ContactService {
     /** The most contacts one page may hold, so nobody can ask for the whole table at once. */
     static final int MAX_PAGE_SIZE = 50;
 
-    /** The longest search text that is used; anything beyond is cut off. */
-    private static final int MAX_SEARCH_LENGTH = 100;
+    /**
+     * The longest search text that can match anything: a 100-character first name, a space and
+     * a 100-character last name. A longer search can never match, so it is answered with an
+     * empty page instead of being cut short (cutting it would change what it finds).
+     */
+    static final int MAX_SEARCH_LENGTH = 201;
 
     /** Contacts are listed by last name, then first name; the id keeps the order stable. */
     private static final Sort SORT = Sort.by("lastName", "firstName", "id");
@@ -80,6 +84,11 @@ public class ContactService {
                 SORT);
 
         String term = search == null ? "" : search.trim();
+        if (term.length() > MAX_SEARCH_LENGTH) {
+            // No name can be this long, so nothing can match: skip the database entirely.
+            return PageResponse.from(Page.<ContactResponse>empty(pageable));
+        }
+
         Page<Contact> result = term.isEmpty()
                 ? contactRepository.findByOwnerId(userId, pageable)
                 : contactRepository.search(userId, toContainsPattern(term), pageable);
@@ -103,14 +112,16 @@ public class ContactService {
 
     /**
      * Turns what the user typed into a "contains" pattern: lower case, with the characters that
-     * mean something to LIKE (% _ and the backslash itself) escaped so they match literally.
+     * mean something to LIKE escaped so they match literally. The backslash is the escape
+     * character and must be handled first. The characters are % and _ (all databases) and [
+     * (SQL Server treats [ab] as "one character that is a or b").
      */
     private static String toContainsPattern(String term) {
-        String cut = term.length() > MAX_SEARCH_LENGTH ? term.substring(0, MAX_SEARCH_LENGTH) : term;
-        String escaped = cut.toLowerCase(Locale.ROOT)
+        String escaped = term.toLowerCase(Locale.ROOT)
                 .replace("\\", "\\\\")
                 .replace("%", "\\%")
-                .replace("_", "\\_");
+                .replace("_", "\\_")
+                .replace("[", "\\[");
         return "%" + escaped + "%";
     }
 
