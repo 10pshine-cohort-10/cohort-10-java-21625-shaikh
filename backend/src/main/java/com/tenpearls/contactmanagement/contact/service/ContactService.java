@@ -1,6 +1,7 @@
 package com.tenpearls.contactmanagement.contact.service;
 
 import com.tenpearls.contactmanagement.common.exception.ResourceNotFoundException;
+import com.tenpearls.contactmanagement.common.response.PageResponse;
 import com.tenpearls.contactmanagement.contact.dto.ContactResponse;
 import com.tenpearls.contactmanagement.contact.dto.CreateContactRequest;
 import com.tenpearls.contactmanagement.contact.dto.EmailRequest;
@@ -10,8 +11,13 @@ import com.tenpearls.contactmanagement.contact.repository.ContactRepository;
 import com.tenpearls.contactmanagement.user.entity.User;
 import com.tenpearls.contactmanagement.user.repository.UserRepository;
 import java.util.List;
+import java.util.Locale;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +26,15 @@ import org.springframework.transaction.annotation.Transactional;
 public class ContactService {
 
     private static final Logger log = LoggerFactory.getLogger(ContactService.class);
+
+    /** The most contacts one page may hold, so nobody can ask for the whole table at once. */
+    static final int MAX_PAGE_SIZE = 50;
+
+    /** The longest search text that is used; anything beyond is cut off. */
+    private static final int MAX_SEARCH_LENGTH = 100;
+
+    /** Contacts are listed by last name, then first name; the id keeps the order stable. */
+    private static final Sort SORT = Sort.by("lastName", "firstName", "id");
 
     private final ContactRepository contactRepository;
     private final UserRepository userRepository;
@@ -51,6 +66,41 @@ public class ContactService {
         // Only ids are logged: names, emails and phones are personal data.
         log.info("Contact created: contactId={} userId={}", saved.getId(), userId);
         return ContactResponse.from(saved);
+    }
+
+    /**
+     * Lists one page of the given user's own contacts. A missing or blank search lists them
+     * all. Pages count from 0; a negative page becomes 0 and the size is kept between 1 and 50.
+     */
+    @Transactional(readOnly = true)
+    public PageResponse<ContactResponse> list(Long userId, String search, int page, int size) {
+        Pageable pageable = PageRequest.of(
+                Math.max(page, 0),
+                Math.min(Math.max(size, 1), MAX_PAGE_SIZE),
+                SORT);
+
+        String term = search == null ? "" : search.trim();
+        Page<Contact> result = term.isEmpty()
+                ? contactRepository.findByOwnerId(userId, pageable)
+                : contactRepository.search(userId, toContainsPattern(term), pageable);
+
+        // The search text is not logged: a name is personal data.
+        log.debug("Contacts listed: userId={} page={} size={} found={}",
+                userId, pageable.getPageNumber(), pageable.getPageSize(), result.getTotalElements());
+        return PageResponse.from(result.map(ContactResponse::from));
+    }
+
+    /**
+     * Turns what the user typed into a "contains" pattern: lower case, with the characters that
+     * mean something to LIKE (% _ and the backslash itself) escaped so they match literally.
+     */
+    private static String toContainsPattern(String term) {
+        String cut = term.length() > MAX_SEARCH_LENGTH ? term.substring(0, MAX_SEARCH_LENGTH) : term;
+        String escaped = cut.toLowerCase(Locale.ROOT)
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
+        return "%" + escaped + "%";
     }
 
     /** A title that is missing or only spaces is stored as "no title". */

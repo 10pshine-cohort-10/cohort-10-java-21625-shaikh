@@ -18,6 +18,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import org.hibernate.annotations.BatchSize;
 
 /**
  * A person in a user's address book. Every contact belongs to exactly one user (the owner),
@@ -48,12 +49,16 @@ public class Contact {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    // BatchSize: when a page of contacts is listed, load the emails (and phones) of up to 50
+    // contacts with ONE query instead of one query per contact.
     @OneToMany(mappedBy = "contact", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("id ASC")
+    @BatchSize(size = 50)
     private List<ContactEmail> emails = new ArrayList<>();
 
     @OneToMany(mappedBy = "contact", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("id ASC")
+    @BatchSize(size = 50)
     private List<ContactPhone> phones = new ArrayList<>();
 
     /** Required by JPA. Application code should use the other constructor. */

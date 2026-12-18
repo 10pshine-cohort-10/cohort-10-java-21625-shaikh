@@ -18,6 +18,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
@@ -88,6 +89,15 @@ public class GlobalExceptionHandler {
             HttpMessageNotReadableException ex, HttpServletRequest request) {
         log.warn("Unreadable request body for {}", request.getRequestURI());
         return build(HttpStatus.BAD_REQUEST, "Malformed or missing request body", request, Map.of());
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorResponse> handleParameterTypeMismatch(
+            MethodArgumentTypeMismatchException ex, HttpServletRequest request) {
+        // Only the parameter NAME is reported and logged, never the value the client sent.
+        log.warn("Invalid value for parameter '{}' on {}", ex.getName(), request.getRequestURI());
+        return build(HttpStatus.BAD_REQUEST, "Validation failed", request,
+                Map.of(ex.getName(), "has an invalid value"));
     }
 
     @ExceptionHandler(NoResourceFoundException.class)

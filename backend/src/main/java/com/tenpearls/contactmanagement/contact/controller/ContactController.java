@@ -1,5 +1,6 @@
 package com.tenpearls.contactmanagement.contact.controller;
 
+import com.tenpearls.contactmanagement.common.response.PageResponse;
 import com.tenpearls.contactmanagement.contact.dto.ContactResponse;
 import com.tenpearls.contactmanagement.contact.dto.CreateContactRequest;
 import com.tenpearls.contactmanagement.contact.service.ContactService;
@@ -7,9 +8,11 @@ import com.tenpearls.contactmanagement.security.CurrentUser;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -32,5 +35,14 @@ public class ContactController {
     public ContactResponse create(Authentication authentication,
                                   @Valid @RequestBody CreateContactRequest request) {
         return contactService.create(CurrentUser.id(authentication), request);
+    }
+
+    /** One page of my contacts. Pages count from 0; "search" filters by first or last name. */
+    @GetMapping
+    public PageResponse<ContactResponse> list(Authentication authentication,
+                                              @RequestParam(defaultValue = "0") int page,
+                                              @RequestParam(defaultValue = "10") int size,
+                                              @RequestParam(required = false) String search) {
+        return contactService.list(CurrentUser.id(authentication), search, page, size);
     }
 }
