@@ -51,7 +51,7 @@ class ContactServiceUpdateTest {
     @Test
     void replacesTheNamesTheTitleTheEmailsAndThePhones() {
         Contact contact = existingContact();
-        when(contactRepository.findByIdAndOwnerId(11L, 7L)).thenReturn(Optional.of(contact));
+        when(contactRepository.findByIdAndOwnerIdForUpdate(11L, 7L)).thenReturn(Optional.of(contact));
         when(contactRepository.saveAndFlush(any(Contact.class))).thenAnswer(invocation -> invocation.getArgument(0));
         UpdateContactRequest request = new UpdateContactRequest(
                 "  Ali ", " Khan", " Manager ",
@@ -78,7 +78,7 @@ class ContactServiceUpdateTest {
     @Test
     void leftOutListsClearTheEmailsAndPhonesAndABlankTitleBecomesNoTitle() {
         Contact contact = existingContact();
-        when(contactRepository.findByIdAndOwnerId(11L, 7L)).thenReturn(Optional.of(contact));
+        when(contactRepository.findByIdAndOwnerIdForUpdate(11L, 7L)).thenReturn(Optional.of(contact));
         when(contactRepository.saveAndFlush(any(Contact.class))).thenAnswer(invocation -> invocation.getArgument(0));
         UpdateContactRequest request = new UpdateContactRequest("Ali", "Khan", "   ", null, null);
 
@@ -91,7 +91,7 @@ class ContactServiceUpdateTest {
 
     @Test
     void aContactThatIsNotTheCallersOrDoesNotExistGives404AndNothingIsSaved() {
-        when(contactRepository.findByIdAndOwnerId(11L, 7L)).thenReturn(Optional.empty());
+        when(contactRepository.findByIdAndOwnerIdForUpdate(11L, 7L)).thenReturn(Optional.empty());
         UpdateContactRequest request = new UpdateContactRequest("Ali", "Khan", null, null, null);
 
         assertThatThrownBy(() -> contactService.update(7L, 11L, request))

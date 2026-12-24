@@ -90,11 +90,13 @@ public class ContactService {
     /**
      * Replaces one contact of the given user: new names and title, and emails and phones that
      * become exactly the lists in the request. Somebody else's contact is answered exactly like
-     * a missing one (404). The owner of a contact can never change.
+     * a missing one (404). The owner of a contact can never change. The contact row is locked
+     * while it is changed, so two updates at the same moment run one after the other and cannot
+     * mix their lists.
      */
     @Transactional
     public ContactResponse update(Long userId, Long contactId, UpdateContactRequest request) {
-        Contact contact = contactRepository.findByIdAndOwnerId(contactId, userId)
+        Contact contact = contactRepository.findByIdAndOwnerIdForUpdate(contactId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Contact not found"));
 
         contact.changeDetails(
