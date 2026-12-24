@@ -33,7 +33,7 @@ class ContactServiceDeleteTest {
     @Test
     void deletesTheContactWhenItBelongsToTheCaller() {
         Contact contact = new Contact(new User("owner@example.com", null, "hash"), "Ali", "Khan", null);
-        when(contactRepository.findByIdAndOwnerId(11L, 7L)).thenReturn(Optional.of(contact));
+        when(contactRepository.findByIdAndOwnerIdForUpdate(11L, 7L)).thenReturn(Optional.of(contact));
 
         contactService.delete(7L, 11L);
 
@@ -42,7 +42,7 @@ class ContactServiceDeleteTest {
 
     @Test
     void aContactThatIsNotTheCallersOrDoesNotExistGives404AndNothingIsDeleted() {
-        when(contactRepository.findByIdAndOwnerId(11L, 7L)).thenReturn(Optional.empty());
+        when(contactRepository.findByIdAndOwnerIdForUpdate(11L, 7L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> contactService.delete(7L, 11L))
                 .isInstanceOf(ResourceNotFoundException.class)

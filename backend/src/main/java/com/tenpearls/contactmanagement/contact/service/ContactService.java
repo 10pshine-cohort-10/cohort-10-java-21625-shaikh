@@ -159,11 +159,13 @@ public class ContactService {
 
     /**
      * Deletes one contact of the given user, together with its emails and phones. As in
-     * {@link #get}, somebody else's contact is answered exactly like a missing one (404).
+     * {@link #get}, somebody else's contact is answered exactly like a missing one (404). The
+     * contact row is locked first, so a delete and an update at the same moment run one after
+     * the other: a delete never works with emails and phones that an update just replaced.
      */
     @Transactional
     public void delete(Long userId, Long contactId) {
-        Contact contact = contactRepository.findByIdAndOwnerId(contactId, userId)
+        Contact contact = contactRepository.findByIdAndOwnerIdForUpdate(contactId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Contact not found"));
         contactRepository.delete(contact);
         log.info("Contact deleted: contactId={} userId={}", contactId, userId);
