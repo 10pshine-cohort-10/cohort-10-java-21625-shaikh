@@ -8,6 +8,7 @@ import com.tenpearls.contactmanagement.security.CurrentUser;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -51,5 +52,12 @@ public class ContactController {
     @GetMapping("/{id}")
     public ContactResponse get(Authentication authentication, @PathVariable("id") Long id) {
         return contactService.get(CurrentUser.id(authentication), id);
+    }
+
+    /** Deletes one of my contacts. 204 on success; 404 if it is not mine or not there. */
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(Authentication authentication, @PathVariable("id") Long id) {
+        contactService.delete(CurrentUser.id(authentication), id);
     }
 }

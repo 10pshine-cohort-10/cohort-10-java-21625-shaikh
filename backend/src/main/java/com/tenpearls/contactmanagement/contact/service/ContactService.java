@@ -125,6 +125,18 @@ public class ContactService {
     }
 
     /**
+     * Deletes one contact of the given user, together with its emails and phones. As in
+     * {@link #get}, somebody else's contact is answered exactly like a missing one (404).
+     */
+    @Transactional
+    public void delete(Long userId, Long contactId) {
+        Contact contact = contactRepository.findByIdAndOwnerId(contactId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Contact not found"));
+        contactRepository.delete(contact);
+        log.info("Contact deleted: contactId={} userId={}", contactId, userId);
+    }
+
+    /**
      * Turns what the user typed into a "contains" pattern: lower case, with the characters that
      * mean something to LIKE escaped so they match literally. The backslash is the escape
      * character and must be handled first. The characters are % and _ (all databases) and [
