@@ -7,6 +7,7 @@ import com.tenpearls.contactmanagement.contact.dto.ContactResponse;
 import com.tenpearls.contactmanagement.contact.dto.CreateContactRequest;
 import com.tenpearls.contactmanagement.contact.dto.EmailRequest;
 import com.tenpearls.contactmanagement.contact.dto.PhoneRequest;
+import com.tenpearls.contactmanagement.contact.dto.UpdateContactRequest;
 import com.tenpearls.contactmanagement.contact.entity.Contact;
 import com.tenpearls.contactmanagement.contact.repository.ContactRepository;
 import com.tenpearls.contactmanagement.user.entity.User;
@@ -83,6 +84,36 @@ public class ContactService {
         Contact saved = contactRepository.save(contact);
         // Only ids are logged: names, emails and phones are personal data.
         log.info("Contact created: contactId={} userId={}", saved.getId(), userId);
+        return ContactResponse.from(saved);
+    }
+
+    /**
+     * Replaces one contact of the given user: new names and title, and emails and phones that
+     * become exactly the lists in the request. Somebody else's contact is answered exactly like
+     * a missing one (404). The owner of a contact can never change.
+     */
+    @Transactional
+    public ContactResponse update(Long userId, Long contactId, UpdateContactRequest request) {
+        Contact contact = contactRepository.findByIdAndOwnerId(contactId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Contact not found"));
+
+        contact.changeDetails(
+                request.firstName().trim(),
+                request.lastName().trim(),
+                cleanTitle(request.title()));
+        contact.clearEmails();
+        contact.clearPhones();
+        for (EmailRequest email : orEmpty(request.emails())) {
+            contact.addEmail(email.address(), email.label());
+        }
+        for (PhoneRequest phone : orEmpty(request.phones())) {
+            contact.addPhone(phone.number(), phone.label());
+        }
+
+        // saveAndFlush writes the changes now, so the new emails and phones already have their
+        // database ids when the response is built.
+        Contact saved = contactRepository.saveAndFlush(contact);
+        log.info("Contact updated: contactId={} userId={}", contactId, userId);
         return ContactResponse.from(saved);
     }
 

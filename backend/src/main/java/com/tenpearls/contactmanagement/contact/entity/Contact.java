@@ -73,12 +73,29 @@ public class Contact {
         this.createdAt = Instant.now();
     }
 
+    /** Overwrites the names and the title. The owner and the creation time never change. */
+    public void changeDetails(String firstName, String lastName, String title) {
+        this.firstName = firstName;
+        this.lastName = lastName;
+        this.title = title;
+    }
+
     public void addEmail(String address, EmailLabel label) {
         emails.add(new ContactEmail(this, address, label));
     }
 
     public void addPhone(String number, PhoneLabel label) {
         phones.add(new ContactPhone(this, number, label));
+    }
+
+    /** Removes all emails; their rows are deleted from the database when the contact is saved. */
+    public void clearEmails() {
+        emails.clear();
+    }
+
+    /** Removes all phones; their rows are deleted from the database when the contact is saved. */
+    public void clearPhones() {
+        phones.clear();
     }
 
     public Long getId() {
