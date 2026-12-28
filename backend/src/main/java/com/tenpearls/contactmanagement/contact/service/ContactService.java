@@ -7,6 +7,7 @@ import com.tenpearls.contactmanagement.contact.dto.ContactResponse;
 import com.tenpearls.contactmanagement.contact.dto.CreateContactRequest;
 import com.tenpearls.contactmanagement.contact.dto.EmailRequest;
 import com.tenpearls.contactmanagement.contact.dto.PhoneRequest;
+import com.tenpearls.contactmanagement.contact.dto.UpdateContactRequest;
 import com.tenpearls.contactmanagement.contact.entity.Contact;
 import com.tenpearls.contactmanagement.contact.repository.ContactRepository;
 import com.tenpearls.contactmanagement.user.entity.User;
@@ -87,6 +88,38 @@ public class ContactService {
     }
 
     /**
+     * Replaces one contact of the given user: new names and title, and emails and phones that
+     * become exactly the lists in the request. Somebody else's contact is answered exactly like
+     * a missing one (404). The owner of a contact can never change. The contact row is locked
+     * while it is changed, so two updates at the same moment run one after the other and cannot
+     * mix their lists.
+     */
+    @Transactional
+    public ContactResponse update(Long userId, Long contactId, UpdateContactRequest request) {
+        Contact contact = contactRepository.findByIdAndOwnerIdForUpdate(contactId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Contact not found"));
+
+        contact.changeDetails(
+                request.firstName().trim(),
+                request.lastName().trim(),
+                cleanTitle(request.title()));
+        contact.clearEmails();
+        contact.clearPhones();
+        for (EmailRequest email : orEmpty(request.emails())) {
+            contact.addEmail(email.address(), email.label());
+        }
+        for (PhoneRequest phone : orEmpty(request.phones())) {
+            contact.addPhone(phone.number(), phone.label());
+        }
+
+        // saveAndFlush writes the changes now, so the new emails and phones already have their
+        // database ids when the response is built.
+        Contact saved = contactRepository.saveAndFlush(contact);
+        log.info("Contact updated: contactId={} userId={}", contactId, userId);
+        return ContactResponse.from(saved);
+    }
+
+    /**
      * Lists one page of the given user's own contacts. A missing or blank search lists them
      * all. Pages count from 0; a negative page becomes 0 and the size is kept between 1 and 50.
      */
@@ -122,6 +155,20 @@ public class ContactService {
         Contact contact = contactRepository.findByIdAndOwnerId(contactId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Contact not found"));
         return ContactResponse.from(contact);
+    }
+
+    /**
+     * Deletes one contact of the given user, together with its emails and phones. As in
+     * {@link #get}, somebody else's contact is answered exactly like a missing one (404). The
+     * contact row is locked first, so a delete and an update at the same moment run one after
+     * the other: a delete never works with emails and phones that an update just replaced.
+     */
+    @Transactional
+    public void delete(Long userId, Long contactId) {
+        Contact contact = contactRepository.findByIdAndOwnerIdForUpdate(contactId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Contact not found"));
+        contactRepository.delete(contact);
+        log.info("Contact deleted: contactId={} userId={}", contactId, userId);
     }
 
     /**
