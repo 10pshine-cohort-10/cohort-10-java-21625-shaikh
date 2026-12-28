@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
-import { listContacts } from '../api/contactsApi.js'
+import { createContact, listContacts } from '../api/contactsApi.js'
 import { toApiError } from '../api/errors.js'
+import ContactForm from '../components/ContactForm.jsx'
+import Modal from '../components/Modal.jsx'
 import './ContactsPage.css'
 
 const PAGE_SIZE = 10
@@ -12,6 +14,9 @@ export default function ContactsPage() {
   // What is being asked of the backend. "attempt" changes when the same request is repeated.
   const [request, setRequest] = useState({ page: 0, search: '', attempt: 0 })
   const [state, setState] = useState({ status: 'loading', data: null, message: '' })
+  // Which pop-up is open: null (none) or 'create'.
+  const [modal, setModal] = useState(null)
+  const [notice, setNotice] = useState('')
 
   useEffect(() => {
     // If the request changes before an answer arrives, the old answer must be ignored,
@@ -34,6 +39,7 @@ export default function ContactsPage() {
   }, [request])
 
   function ask(nextRequest) {
+    setNotice('')
     setState((previous) => ({ ...previous, status: 'loading' }))
     setRequest(nextRequest)
   }
@@ -41,6 +47,15 @@ export default function ContactsPage() {
   function handleSearch(event) {
     event.preventDefault()
     ask({ page: 0, search: searchText.trim(), attempt: request.attempt + 1 })
+  }
+
+  // A failure is thrown on purpose: the form catches it and shows the message.
+  async function handleCreate(values) {
+    await createContact(values)
+    setModal(null)
+    setSearchText('')
+    ask({ page: 0, search: '', attempt: request.attempt + 1 })
+    setNotice('Contact created.')
   }
 
   const { status, data, message } = state
@@ -51,7 +66,20 @@ export default function ContactsPage() {
 
   return (
     <main className="contacts-page" aria-busy={loading}>
-      <h1>Contacts</h1>
+      <div className="contacts-header">
+        <h1>Contacts</h1>
+        <button
+          type="button"
+          onClick={() => {
+            setNotice('')
+            setModal('create')
+          }}
+        >
+          New contact
+        </button>
+      </div>
+
+      {notice && <p role="status" className="contacts-notice">{notice}</p>}
 
       <form className="contacts-search" role="search" onSubmit={handleSearch}>
         <label htmlFor="contact-search">Search by name</label>
@@ -126,6 +154,16 @@ export default function ContactsPage() {
             Next
           </button>
         </nav>
+      )}
+
+      {modal === 'create' && (
+        <Modal title="New contact" onClose={() => setModal(null)}>
+          <ContactForm
+            submitLabel="Create contact"
+            onSubmit={handleCreate}
+            onCancel={() => setModal(null)}
+          />
+        </Modal>
       )}
     </main>
   )

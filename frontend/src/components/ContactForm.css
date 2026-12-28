@@ -1,0 +1,58 @@
+.contact-form {
+  display: grid;
+  gap: 1rem;
+}
+
+.contact-form-field {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.contact-form input,
+.contact-form select {
+  width: 100%;
+  padding: 0.5rem;
+  font: inherit;
+  border: 1px solid #9ca3af;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.contact-form-group {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid #d1d5db;
+  border-radius: 4px;
+}
+
+.contact-form-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.contact-form-row select {
+  width: auto;
+}
+
+.contact-form-group > button {
+  justify-self: start;
+}
+
+.contact-form-error {
+  margin: 0;
+  color: #b91c1c;
+}
+
+.contact-form-row-error {
+  grid-column: 1 / -1;
+}
+
+.contact-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
