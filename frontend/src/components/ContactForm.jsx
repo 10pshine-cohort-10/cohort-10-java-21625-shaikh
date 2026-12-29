@@ -97,6 +97,30 @@ function toPayload(values) {
   }
 }
 
+// A labelled box. When it has an error, the box is marked invalid and points to the error text,
+// so a screen reader reads the message when the user reaches the box.
+function TextField({ id, label, value, error, required, onChange }) {
+  const errorId = `${id}-error`
+  return (
+    <div className="contact-form-field">
+      <label htmlFor={id}>{label}</label>
+      <input
+        id={id}
+        value={value}
+        required={required}
+        aria-invalid={error ? 'true' : undefined}
+        aria-describedby={error ? errorId : undefined}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {error && (
+        <p id={errorId} className="contact-form-error">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
+
 function RowGroup({
   title,
   singular,
@@ -116,6 +140,7 @@ function RowGroup({
       {rows.map((row, index) => {
         const name = `${singular} ${index + 1}`
         const error = rowErrors[row.key]
+        const errorId = `contact-${field}-${row.key}-error`
         return (
           <div className="contact-form-row" key={row.key}>
             <input
@@ -124,6 +149,7 @@ function RowGroup({
               placeholder={placeholder}
               value={row[field]}
               aria-invalid={error ? 'true' : undefined}
+              aria-describedby={error ? errorId : undefined}
               onChange={(event) => onChange(row.key, { [field]: event.target.value })}
             />
             <select
@@ -145,7 +171,11 @@ function RowGroup({
             >
               Remove
             </button>
-            {error && <p className="contact-form-error contact-form-row-error">{error}</p>}
+            {error && (
+              <p id={errorId} className="contact-form-error contact-form-row-error">
+                {error}
+              </p>
+            )}
           </div>
         )
       })}
@@ -231,9 +261,6 @@ export default function ContactForm({ initialValues, submitLabel, onSubmit, onCa
   const otherMessages = Object.entries(fieldErrors)
     .filter(([field]) => !SIMPLE_FIELDS.includes(field))
     .map(([, text]) => text)
-  const firstNameError = errors.firstName ?? fieldErrors.firstName
-  const lastNameError = errors.lastName ?? fieldErrors.lastName
-  const titleError = errors.title ?? fieldErrors.title
 
   return (
     <form className="contact-form" onSubmit={handleSubmit} noValidate>
@@ -250,37 +277,31 @@ export default function ContactForm({ initialValues, submitLabel, onSubmit, onCa
         </div>
       )}
 
-      <div className="contact-form-field">
-        <label htmlFor="contact-first-name">First name</label>
-        <input
-          id="contact-first-name"
-          value={values.firstName}
-          required
-          onChange={(event) => setField('firstName', event.target.value)}
-        />
-        {firstNameError && <p className="contact-form-error">{firstNameError}</p>}
-      </div>
+      <TextField
+        id="contact-first-name"
+        label="First name"
+        value={values.firstName}
+        error={errors.firstName ?? fieldErrors.firstName}
+        required
+        onChange={(value) => setField('firstName', value)}
+      />
 
-      <div className="contact-form-field">
-        <label htmlFor="contact-last-name">Last name</label>
-        <input
-          id="contact-last-name"
-          value={values.lastName}
-          required
-          onChange={(event) => setField('lastName', event.target.value)}
-        />
-        {lastNameError && <p className="contact-form-error">{lastNameError}</p>}
-      </div>
+      <TextField
+        id="contact-last-name"
+        label="Last name"
+        value={values.lastName}
+        error={errors.lastName ?? fieldErrors.lastName}
+        required
+        onChange={(value) => setField('lastName', value)}
+      />
 
-      <div className="contact-form-field">
-        <label htmlFor="contact-title">Title (optional)</label>
-        <input
-          id="contact-title"
-          value={values.title}
-          onChange={(event) => setField('title', event.target.value)}
-        />
-        {titleError && <p className="contact-form-error">{titleError}</p>}
-      </div>
+      <TextField
+        id="contact-title"
+        label="Title (optional)"
+        value={values.title}
+        error={errors.title ?? fieldErrors.title}
+        onChange={(value) => setField('title', value)}
+      />
 
       <RowGroup
         title="Emails"

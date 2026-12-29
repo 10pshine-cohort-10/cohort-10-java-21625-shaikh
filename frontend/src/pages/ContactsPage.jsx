@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createContact, deleteContact, listContacts, updateContact } from '../api/contactsApi.js'
 import { toApiError } from '../api/errors.js'
 import ContactDetails from '../components/ContactDetails.jsx'
@@ -21,6 +21,9 @@ export default function ContactsPage() {
   // or { mode: 'edit' | 'delete', contact }.
   const [modal, setModal] = useState(null)
   const [notice, setNotice] = useState('')
+  // Counts the pop-ups: it goes up every time one opens or closes. A save that finishes later
+  // compares the number it started with, so it only closes the pop-up if it is still the same one.
+  const dialogCounter = useRef(0)
 
   const { status, data, message } = state
   const contacts = data?.content ?? []
@@ -48,49 +51,75 @@ export default function ContactsPage() {
     }
   }, [request])
 
-  function ask(nextRequest) {
+  // "change" is a new request ({ page, search }) or a function that receives the latest request
+  // and returns the one to make. Using the latest request means a slow earlier action cannot
+  // bring back an old page or search.
+  function ask(change) {
     setNotice('')
     setState((previous) => ({ ...previous, status: 'loading' }))
-    setRequest(nextRequest)
+    setRequest((previous) => {
+      const next = typeof change === 'function' ? change(previous) : change
+      return { page: next.page, search: next.search, attempt: previous.attempt + 1 }
+    })
   }
 
   function handleSearch(event) {
     event.preventDefault()
-    ask({ page: 0, search: searchText.trim(), attempt: request.attempt + 1 })
+    ask({ page: 0, search: searchText.trim() })
   }
 
   function openModal(next) {
     setNotice('')
+    dialogCounter.current += 1
     setModal(next)
   }
 
   function closeModal() {
+    dialogCounter.current += 1
     setModal(null)
   }
 
   // A failure is thrown on purpose: the form (or the question) catches it and shows the message.
   async function handleCreate(values) {
+    const dialog = dialogCounter.current
     await createContact(values)
-    setModal(null)
-    setSearchText('')
-    ask({ page: 0, search: '', attempt: request.attempt + 1 })
+    if (dialogCounter.current === dialog) {
+      closeModal()
+      setSearchText('')
+      ask({ page: 0, search: '' })
+    } else {
+      // The user moved on while saving: leave their screen alone and only refresh the list.
+      ask((previous) => previous)
+    }
     setNotice('Contact created.')
   }
 
   async function handleUpdate(contactId, values) {
+    const dialog = dialogCounter.current
     await updateContact(contactId, values)
-    setModal(null)
-    // The same page and the same search again, so the user stays where they were.
-    ask({ ...request, attempt: request.attempt + 1 })
+    if (dialogCounter.current === dialog) {
+      closeModal()
+    }
+    // The page and search the user has now, not the ones from when Save was pressed.
+    ask((previous) => previous)
     setNotice('Contact updated.')
   }
 
   async function handleDelete(contact) {
+    const dialog = dialogCounter.current
+    // Remember where the row was shown: was it the only contact on a page after the first?
+    const shownOnPage = currentPage
+    const wasOnlyRow = contacts.length === 1
     await deleteContact(contact.id)
-    setModal(null)
+    if (dialogCounter.current === dialog) {
+      closeModal()
+    }
     // If that was the only contact on the last page, the page is gone: go one page back.
-    const page = contacts.length === 1 && currentPage > 0 ? currentPage - 1 : currentPage
-    ask({ ...request, page, attempt: request.attempt + 1 })
+    ask((previous) =>
+      previous.page === shownOnPage && wasOnlyRow && shownOnPage > 0
+        ? { ...previous, page: shownOnPage - 1 }
+        : previous,
+    )
     setNotice('Contact deleted.')
   }
 
@@ -124,10 +153,7 @@ export default function ContactsPage() {
       {status === 'error' && (
         <div className="contacts-error">
           <p role="alert">{message}</p>
-          <button
-            type="button"
-            onClick={() => ask({ ...request, attempt: request.attempt + 1 })}
-          >
+          <button type="button" onClick={() => ask((previous) => previous)}>
             Try again
           </button>
         </div>
@@ -179,10 +205,12 @@ export default function ContactsPage() {
                         >
                           Edit
                         </button>
+                        {/* While a new page or search is loading, these rows are the old ones. */}
                         <button
                           type="button"
                           className="danger-outline"
                           aria-label={`Delete ${fullName}`}
+                          disabled={loading}
                           onClick={() => openModal({ mode: 'delete', contact })}
                         >
                           Delete
@@ -202,7 +230,7 @@ export default function ContactsPage() {
           <button
             type="button"
             disabled={loading || currentPage === 0}
-            onClick={() => ask({ ...request, page: currentPage - 1 })}
+            onClick={() => ask({ page: currentPage - 1, search: request.search })}
           >
             Previous
           </button>
@@ -210,7 +238,7 @@ export default function ContactsPage() {
           <button
             type="button"
             disabled={loading || currentPage + 1 >= totalPages}
-            onClick={() => ask({ ...request, page: currentPage + 1 })}
+            onClick={() => ask({ page: currentPage + 1, search: request.search })}
           >
             Next
           </button>
