@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { createContact, listContacts, updateContact } from '../api/contactsApi.js'
+import { createContact, deleteContact, listContacts, updateContact } from '../api/contactsApi.js'
 import { toApiError } from '../api/errors.js'
 import ContactForm from '../components/ContactForm.jsx'
 import { toFormValues } from '../components/contactFormValues.js'
+import DeleteContactConfirm from '../components/DeleteContactConfirm.jsx'
 import Modal from '../components/Modal.jsx'
 import './ContactsPage.css'
 
@@ -15,18 +16,24 @@ export default function ContactsPage() {
   // What is being asked of the backend. "attempt" changes when the same request is repeated.
   const [request, setRequest] = useState({ page: 0, search: '', attempt: 0 })
   const [state, setState] = useState({ status: 'loading', data: null, message: '' })
-  // Which pop-up is open: null (none), { mode: 'create' } or { mode: 'edit', contact }.
+  // Which pop-up is open: null (none), { mode: 'create' }, or { mode: 'edit' | 'delete', contact }.
   const [modal, setModal] = useState(null)
   const [notice, setNotice] = useState('')
+
+  const { status, data, message } = state
+  const contacts = data?.content ?? []
+  const totalPages = Math.max(data?.totalPages ?? 1, 1)
+  const currentPage = data?.page ?? 0
+  const loading = status === 'loading'
 
   useEffect(() => {
     // If the request changes before an answer arrives, the old answer must be ignored,
     // otherwise a slow old answer could replace the newer one on the screen.
     let ignore = false
     listContacts({ page: request.page, size: PAGE_SIZE, search: request.search })
-      .then((data) => {
+      .then((answer) => {
         if (!ignore) {
-          setState({ status: 'ready', data, message: '' })
+          setState({ status: 'ready', data: answer, message: '' })
         }
       })
       .catch((error) => {
@@ -59,7 +66,7 @@ export default function ContactsPage() {
     setModal(null)
   }
 
-  // A failure is thrown on purpose: the form catches it and shows the message.
+  // A failure is thrown on purpose: the form (or the question) catches it and shows the message.
   async function handleCreate(values) {
     await createContact(values)
     setModal(null)
@@ -76,11 +83,14 @@ export default function ContactsPage() {
     setNotice('Contact updated.')
   }
 
-  const { status, data, message } = state
-  const contacts = data?.content ?? []
-  const totalPages = Math.max(data?.totalPages ?? 1, 1)
-  const currentPage = data?.page ?? 0
-  const loading = status === 'loading'
+  async function handleDelete(contact) {
+    await deleteContact(contact.id)
+    setModal(null)
+    // If that was the only contact on the last page, the page is gone: go one page back.
+    const page = contacts.length === 1 && currentPage > 0 ? currentPage - 1 : currentPage
+    ask({ ...request, page, attempt: request.attempt + 1 })
+    setNotice('Contact deleted.')
+  }
 
   return (
     <main className="contacts-page" aria-busy={loading}>
@@ -149,14 +159,24 @@ export default function ContactsPage() {
                     <td>{contact.emails[0]?.address ?? ''}</td>
                     <td>{contact.phones[0]?.number ?? ''}</td>
                     <td>
-                      <button
-                        type="button"
-                        className="secondary-button"
-                        aria-label={`Edit ${fullName}`}
-                        onClick={() => openModal({ mode: 'edit', contact })}
-                      >
-                        Edit
-                      </button>
+                      <div className="contacts-actions">
+                        <button
+                          type="button"
+                          className="secondary-button"
+                          aria-label={`Edit ${fullName}`}
+                          onClick={() => openModal({ mode: 'edit', contact })}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          className="danger-outline"
+                          aria-label={`Delete ${fullName}`}
+                          onClick={() => openModal({ mode: 'delete', contact })}
+                        >
+                          Delete
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 )
@@ -203,6 +223,16 @@ export default function ContactsPage() {
             initialValues={toFormValues(modal.contact)}
             submitLabel="Save changes"
             onSubmit={(values) => handleUpdate(modal.contact.id, values)}
+            onCancel={closeModal}
+          />
+        </Modal>
+      )}
+
+      {modal?.mode === 'delete' && (
+        <Modal title="Delete contact" onClose={closeModal}>
+          <DeleteContactConfirm
+            contactName={`${modal.contact.firstName} ${modal.contact.lastName}`}
+            onConfirm={() => handleDelete(modal.contact)}
             onCancel={closeModal}
           />
         </Modal>

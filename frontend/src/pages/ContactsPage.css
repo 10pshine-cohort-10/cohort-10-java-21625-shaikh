@@ -45,6 +45,18 @@
   color: #2563eb;
 }
 
+/* Red for anything that deletes: an outlined button in the table, a filled one in the question. */
+.contacts-page .danger-outline {
+  background: #fff;
+  color: #b91c1c;
+  border-color: #b91c1c;
+}
+
+.contacts-page .danger-button {
+  background: #b91c1c;
+  border-color: #b91c1c;
+}
+
 .contacts-page button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
@@ -79,11 +91,27 @@
   white-space: nowrap;
 }
 
+.contacts-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
 .contacts-paging {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.confirm-error {
+  color: #b91c1c;
+}
+
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
   margin-top: 1rem;
 }
