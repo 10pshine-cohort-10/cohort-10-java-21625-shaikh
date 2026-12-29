@@ -37,9 +37,21 @@ export default function ContactsPage() {
     let ignore = false
     listContacts({ page: request.page, size: PAGE_SIZE, search: request.search })
       .then((answer) => {
-        if (!ignore) {
-          setState({ status: 'ready', data: answer, message: '' })
+        if (ignore) {
+          return
         }
+        // A page past the end comes back empty. That happens when contacts were deleted here or
+        // somewhere else. Ask again for the last page that exists, with the same search. The list
+        // stays in its "loading" state meanwhile, so "no contacts" is never shown by mistake.
+        if (answer.content.length === 0 && answer.page > 0 && answer.page >= answer.totalPages) {
+          setRequest((previous) => ({
+            ...previous,
+            page: Math.max(answer.totalPages - 1, 0),
+            attempt: previous.attempt + 1,
+          }))
+          return
+        }
+        setState({ status: 'ready', data: answer, message: '' })
       })
       .catch((error) => {
         if (!ignore) {
@@ -107,19 +119,13 @@ export default function ContactsPage() {
 
   async function handleDelete(contact) {
     const dialog = dialogCounter.current
-    // Remember where the row was shown: was it the only contact on a page after the first?
-    const shownOnPage = currentPage
-    const wasOnlyRow = contacts.length === 1
     await deleteContact(contact.id)
     if (dialogCounter.current === dialog) {
       closeModal()
     }
-    // If that was the only contact on the last page, the page is gone: go one page back.
-    ask((previous) =>
-      previous.page === shownOnPage && wasOnlyRow && shownOnPage > 0
-        ? { ...previous, page: shownOnPage - 1 }
-        : previous,
-    )
+    // Ask again for the page and search the user has now. If that page no longer exists (the
+    // deleted contact was the only one on the last page), the list steps back by itself.
+    ask((previous) => previous)
     setNotice('Contact deleted.')
   }
 

@@ -93,25 +93,29 @@ describe('delete contact', () => {
   })
 
   it('goes back one page when the only contact on the last page is deleted', async () => {
-    contactsApi.listContacts.mockResolvedValue(
+    contactsApi.listContacts.mockResolvedValueOnce(
       pageOf([SARA], { totalElements: 11, totalPages: 2 }),
     )
     const { user } = renderApp('/contacts')
     await screen.findByText('Page 1 of 2 (11 contacts)')
 
-    contactsApi.listContacts.mockResolvedValue(
+    contactsApi.listContacts.mockResolvedValueOnce(
       pageOf([ALI], { page: 1, totalElements: 11, totalPages: 2 }),
     )
     await user.click(screen.getByRole('button', { name: 'Next' }))
     await user.click(await screen.findByRole('button', { name: 'Delete Ali Khan' }))
 
     contactsApi.deleteContact.mockResolvedValue(undefined)
-    contactsApi.listContacts.mockResolvedValue(
-      pageOf([SARA], { totalElements: 10, totalPages: 1 }),
+    // Like the real backend: page 2 is now past the end and comes back empty, and page 1 has the rest.
+    contactsApi.listContacts.mockImplementation(async ({ page }) =>
+      page === 0
+        ? pageOf([SARA], { totalElements: 10, totalPages: 1 })
+        : pageOf([], { page, totalElements: 10, totalPages: 1 }),
     )
     await user.click(screen.getByRole('button', { name: 'Delete contact' }))
 
-    expect(await screen.findByText('Contact deleted.')).toBeInTheDocument()
+    expect(await screen.findByText('Page 1 of 1 (10 contacts)')).toBeInTheDocument()
+    expect(screen.getByText('Contact deleted.')).toBeInTheDocument()
     expect(contactsApi.listContacts).toHaveBeenLastCalledWith({ page: 0, size: 10, search: '' })
   })
 
