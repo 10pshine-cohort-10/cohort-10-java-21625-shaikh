@@ -122,10 +122,14 @@ describe('reloading when the list has changed', () => {
     await user.click(screen.getByRole('button', { name: 'Next' }))
     await screen.findByText('Page 2 of 2 (12 contacts)')
 
+    // The same arguments were already used above, so count: finishing the delete must make
+    // exactly one more list call, for the page and search the user has now.
+    const callsBefore = contactsApi.listContacts.mock.calls.length
     await act(async () => {
       removal.resolve(undefined)
     })
 
+    expect(contactsApi.listContacts).toHaveBeenCalledTimes(callsBefore + 1)
     expect(contactsApi.listContacts).toHaveBeenLastCalledWith({
       page: 1,
       size: 10,
