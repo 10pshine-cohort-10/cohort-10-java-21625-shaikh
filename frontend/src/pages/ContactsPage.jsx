@@ -44,11 +44,17 @@ export default function ContactsPage() {
         // somewhere else. Ask again for the last page that exists, with the same search. The list
         // stays in its "loading" state meanwhile, so "no contacts" is never shown by mistake.
         if (answer.content.length === 0 && answer.page > 0 && answer.page >= answer.totalPages) {
-          setRequest((previous) => ({
-            ...previous,
-            page: Math.max(answer.totalPages - 1, 0),
-            attempt: previous.attempt + 1,
-          }))
+          // Only correct the request that produced this answer. If a newer request has been
+          // queued but not shown yet (for example a save that resets the list), leave it alone.
+          setRequest((previous) =>
+            previous.attempt !== request.attempt
+              ? previous
+              : {
+                  ...previous,
+                  page: Math.max(answer.totalPages - 1, 0),
+                  attempt: previous.attempt + 1,
+                },
+          )
           return
         }
         setState({ status: 'ready', data: answer, message: '' })
