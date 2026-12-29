@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createContact, deleteContact, listContacts, updateContact } from '../api/contactsApi.js'
 import { toApiError } from '../api/errors.js'
+import ContactDetails from '../components/ContactDetails.jsx'
 import ContactForm from '../components/ContactForm.jsx'
 import { toFormValues } from '../components/contactFormValues.js'
 import DeleteContactConfirm from '../components/DeleteContactConfirm.jsx'
@@ -16,7 +17,8 @@ export default function ContactsPage() {
   // What is being asked of the backend. "attempt" changes when the same request is repeated.
   const [request, setRequest] = useState({ page: 0, search: '', attempt: 0 })
   const [state, setState] = useState({ status: 'loading', data: null, message: '' })
-  // Which pop-up is open: null (none), { mode: 'create' }, or { mode: 'edit' | 'delete', contact }.
+  // Which pop-up is open: null (none), { mode: 'create' }, { mode: 'details', contactId },
+  // or { mode: 'edit' | 'delete', contact }.
   const [modal, setModal] = useState(null)
   const [notice, setNotice] = useState('')
 
@@ -154,7 +156,16 @@ export default function ContactsPage() {
                 const fullName = `${contact.firstName} ${contact.lastName}`
                 return (
                   <tr key={contact.id}>
-                    <td>{fullName}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className="link-button"
+                        aria-label={`View ${fullName}`}
+                        onClick={() => openModal({ mode: 'details', contactId: contact.id })}
+                      >
+                        {fullName}
+                      </button>
+                    </td>
                     <td>{contact.title ?? ''}</td>
                     <td>{contact.emails[0]?.address ?? ''}</td>
                     <td>{contact.phones[0]?.number ?? ''}</td>
@@ -212,6 +223,18 @@ export default function ContactsPage() {
             submitLabel="Create contact"
             onSubmit={handleCreate}
             onCancel={closeModal}
+          />
+        </Modal>
+      )}
+
+      {modal?.mode === 'details' && (
+        <Modal title="Contact details" onClose={closeModal}>
+          <ContactDetails
+            key={modal.contactId}
+            contactId={modal.contactId}
+            onEdit={(contact) => openModal({ mode: 'edit', contact })}
+            onDelete={(contact) => openModal({ mode: 'delete', contact })}
+            onClose={closeModal}
           />
         </Modal>
       )}
