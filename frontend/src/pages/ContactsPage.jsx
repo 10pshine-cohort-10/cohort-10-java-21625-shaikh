@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { createContact, listContacts } from '../api/contactsApi.js'
+import { createContact, listContacts, updateContact } from '../api/contactsApi.js'
 import { toApiError } from '../api/errors.js'
 import ContactForm from '../components/ContactForm.jsx'
+import { toFormValues } from '../components/contactFormValues.js'
 import Modal from '../components/Modal.jsx'
 import './ContactsPage.css'
 
@@ -14,7 +15,7 @@ export default function ContactsPage() {
   // What is being asked of the backend. "attempt" changes when the same request is repeated.
   const [request, setRequest] = useState({ page: 0, search: '', attempt: 0 })
   const [state, setState] = useState({ status: 'loading', data: null, message: '' })
-  // Which pop-up is open: null (none) or 'create'.
+  // Which pop-up is open: null (none), { mode: 'create' } or { mode: 'edit', contact }.
   const [modal, setModal] = useState(null)
   const [notice, setNotice] = useState('')
 
@@ -49,6 +50,15 @@ export default function ContactsPage() {
     ask({ page: 0, search: searchText.trim(), attempt: request.attempt + 1 })
   }
 
+  function openModal(next) {
+    setNotice('')
+    setModal(next)
+  }
+
+  function closeModal() {
+    setModal(null)
+  }
+
   // A failure is thrown on purpose: the form catches it and shows the message.
   async function handleCreate(values) {
     await createContact(values)
@@ -56,6 +66,14 @@ export default function ContactsPage() {
     setSearchText('')
     ask({ page: 0, search: '', attempt: request.attempt + 1 })
     setNotice('Contact created.')
+  }
+
+  async function handleUpdate(contactId, values) {
+    await updateContact(contactId, values)
+    setModal(null)
+    // The same page and the same search again, so the user stays where they were.
+    ask({ ...request, attempt: request.attempt + 1 })
+    setNotice('Contact updated.')
   }
 
   const { status, data, message } = state
@@ -68,18 +86,16 @@ export default function ContactsPage() {
     <main className="contacts-page" aria-busy={loading}>
       <div className="contacts-header">
         <h1>Contacts</h1>
-        <button
-          type="button"
-          onClick={() => {
-            setNotice('')
-            setModal('create')
-          }}
-        >
+        <button type="button" onClick={() => openModal({ mode: 'create' })}>
           New contact
         </button>
       </div>
 
-      {notice && <p role="status" className="contacts-notice">{notice}</p>}
+      {notice && (
+        <p role="status" className="contacts-notice">
+          {notice}
+        </p>
+      )}
 
       <form className="contacts-search" role="search" onSubmit={handleSearch}>
         <label htmlFor="contact-search">Search by name</label>
@@ -120,17 +136,31 @@ export default function ContactsPage() {
                 <th scope="col">Title</th>
                 <th scope="col">Email</th>
                 <th scope="col">Phone</th>
+                <th scope="col">Actions</th>
               </tr>
             </thead>
             <tbody>
-              {contacts.map((contact) => (
-                <tr key={contact.id}>
-                  <td>{`${contact.firstName} ${contact.lastName}`}</td>
-                  <td>{contact.title ?? ''}</td>
-                  <td>{contact.emails[0]?.address ?? ''}</td>
-                  <td>{contact.phones[0]?.number ?? ''}</td>
-                </tr>
-              ))}
+              {contacts.map((contact) => {
+                const fullName = `${contact.firstName} ${contact.lastName}`
+                return (
+                  <tr key={contact.id}>
+                    <td>{fullName}</td>
+                    <td>{contact.title ?? ''}</td>
+                    <td>{contact.emails[0]?.address ?? ''}</td>
+                    <td>{contact.phones[0]?.number ?? ''}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className="secondary-button"
+                        aria-label={`Edit ${fullName}`}
+                        onClick={() => openModal({ mode: 'edit', contact })}
+                      >
+                        Edit
+                      </button>
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>
@@ -156,12 +186,24 @@ export default function ContactsPage() {
         </nav>
       )}
 
-      {modal === 'create' && (
-        <Modal title="New contact" onClose={() => setModal(null)}>
+      {modal?.mode === 'create' && (
+        <Modal title="New contact" onClose={closeModal}>
           <ContactForm
             submitLabel="Create contact"
             onSubmit={handleCreate}
-            onCancel={() => setModal(null)}
+            onCancel={closeModal}
+          />
+        </Modal>
+      )}
+
+      {modal?.mode === 'edit' && (
+        <Modal title="Edit contact" onClose={closeModal}>
+          <ContactForm
+            key={modal.contact.id}
+            initialValues={toFormValues(modal.contact)}
+            submitLabel="Save changes"
+            onSubmit={(values) => handleUpdate(modal.contact.id, values)}
+            onCancel={closeModal}
           />
         </Modal>
       )}
