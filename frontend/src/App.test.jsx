@@ -5,6 +5,13 @@ import { alreadyLoggedIn, renderApp } from './test/renderApp.jsx'
 
 vi.mock('./api/authApi.js')
 
+
+// The profile page asks for the user's details; here that request simply never answers.
+vi.mock('./api/usersApi.js', () => ({
+  getProfile: () => new Promise(() => {}),
+  changePassword: () => new Promise(() => {}),
+}))
+
 const SESSION = { token: 'jwt-token', tokenType: 'Bearer', expiresInSeconds: 86400 }
 
 describe('route guards', () => {
