@@ -91,10 +91,14 @@ describe('answers that arrive at a bad moment', () => {
     await user.click(screen.getByRole('button', { name: 'Search' }))
     await screen.findByText('No contacts match your search.')
 
+    // The search above already used the same arguments, so count: finishing the update must
+    // make exactly one more list call, for the search the user has now.
+    const callsBefore = contactsApi.listContacts.mock.calls.length
     await act(async () => {
       update.resolve(ALI)
     })
 
+    expect(contactsApi.listContacts).toHaveBeenCalledTimes(callsBefore + 1)
     expect(contactsApi.listContacts).toHaveBeenLastCalledWith({
       page: 0,
       size: 10,
