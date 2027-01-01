@@ -16,6 +16,9 @@ dist/
 *.local
 npm-debug.log*
 
+# ---------- Test coverage reports ----------
+coverage/
+
 # ---------- Editors and IDEs ----------
 .vscode/
 .idea/
