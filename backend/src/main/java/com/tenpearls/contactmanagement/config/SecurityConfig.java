@@ -47,8 +47,12 @@ public class SecurityConfig {
         AccessDeniedHandler accessDeniedHandler =
                 (request, response, ex) -> exceptionResolver.resolveException(request, response, null, ex);
 
+        // CSRF protection is switched off on purpose. A CSRF attack only works when the browser
+        // sends the login by itself (a cookie or a session). This API has neither: it is stateless
+        // (no session), there is no cookie or form login, and the JWT is sent by our own code in
+        // the Authorization header, which another website cannot make the browser add.
         http
-                .csrf(AbstractHttpConfigurer::disable)
+                .csrf(AbstractHttpConfigurer::disable) // NOSONAR: stateless JWT in a header, see the comment above
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/**", "/api/health").permitAll()

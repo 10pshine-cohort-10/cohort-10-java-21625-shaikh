@@ -1,7 +1,9 @@
 plugins {
     id 'java'
+    id 'jacoco'
     id 'org.springframework.boot' version '4.2.0'
     id 'io.spring.dependency-management' version '1.1.7'
+    id 'org.sonarqube' version '7.2.2.6593'
 }
 
 group = 'com.tenpearls'
@@ -32,6 +34,32 @@ dependencies {
     testRuntimeOnly 'com.h2database:h2'
 }
 
+// Measures which lines the tests run. 0.8.14 is the first line that reads Java 25 classes.
+jacoco {
+    toolVersion = '0.8.14'
+}
+
 tasks.named('test') {
     useJUnitPlatform()
+    // The coverage report is written after every test run.
+    finalizedBy tasks.named('jacocoTestReport')
+}
+
+tasks.named('jacocoTestReport') {
+    dependsOn tasks.named('test')
+    reports {
+        xml.required = true   // SonarQube reads this one
+        html.required = true  // a page you can open in the browser
+    }
+}
+
+// SonarQube analysis. The login token is NOT here: the plugin reads it from the
+// SONAR_TOKEN environment variable, so it never ends up in Git.
+sonar {
+    properties {
+        property 'sonar.projectKey', 'contact-management-backend'
+        property 'sonar.projectName', 'Contact Management Backend'
+        property 'sonar.host.url', 'http://localhost:9000'
+        property 'sonar.coverage.jacoco.xmlReportPaths', 'build/reports/jacoco/test/jacocoTestReport.xml'
+    }
 }
