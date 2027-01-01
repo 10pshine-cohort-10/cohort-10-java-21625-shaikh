@@ -9,7 +9,9 @@ export default function AppLayout() {
 
   function handleLogout() {
     signOut() // forgets the token
-    navigate('/login', { replace: true })
+    // navigate() may return a promise. Nothing has to wait for it, so we mark
+    // it as ignored on purpose with "void" (this also satisfies SonarQube).
+    void navigate('/login', { replace: true })
   }
 
   return (
